@@ -314,6 +314,10 @@ msgctxt "#30120"
 msgid "Are you sure you want to reset the archive database?"
 msgstr "Ви впевнені, що хочете скинути базу даних архіву?"
 
+msgctxt "#30121"
+msgid "From session file"
+msgstr "З файлу сеансу"
+
 # Notifications
 msgctxt "#30200"
 msgid "For login you must set phonenumber."
@@ -398,6 +402,14 @@ msgstr "Для перегляду контенту для дорослих по�
 msgctxt "#30220"
 msgid "Adult content unlocked."
 msgstr "Контент для дорослих розблоковано."
+
+msgctxt "#30221"
+msgid "No session ID found in the selected file."
+msgstr "У вибраному файлі не знайдено ідентифікатора сеансу."
+
+msgctxt "#30222"
+msgid "Session ID is invalid or expired."
+msgstr "Ідентифікатор сеансу недійсний або прострочений."
 
 # Plugin menu
 

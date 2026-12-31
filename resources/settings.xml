@@ -33,6 +33,14 @@
                     </constraints>
                     <control type="edit" format="string" />
                 </setting>
+                <setting id="session_file" type="string" label="-1" help="-1">
+                    <level>0</level>
+                    <visible>false</visible>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string" />
+                </setting>
                 <setting id="user_id" type="string" label="30002" help="-1">
                     <level>0</level>
                     <default/>
