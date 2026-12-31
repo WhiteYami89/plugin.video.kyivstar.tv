@@ -9,7 +9,7 @@ import xbmcvfs
 
 from urllib.parse import quote, parse_qs, urlencode
 from resources.lib.kyivstar_service import KyivstarService
-from resources.lib.common import SessionStatus, strip_html
+from resources.lib.common import SessionStatus, strip_html, read_session_id_from_file
 
 service = KyivstarService()
 plugin = routing.Plugin()
@@ -274,29 +274,14 @@ def login():
     if login_type == LoginDialog.CANCEL:
         return
 
+    session_file = ''
     if login_type == LoginDialog.SESSION_FILE:
         loc_str = service.addon.getLocalizedString(30121) # 'From session file'
         session_file = xbmcgui.Dialog().browseSingle(1, loc_str, '', '', False, False, '')
         if not session_file:
             return
 
-        session_id = ''
-        try:
-            with xbmcvfs.File(session_file, 'r') as f:
-                content = f.read()
-            for line in content.splitlines():
-                if line.strip() != '':
-                    session_id = line.strip()
-                    break
-        except Exception as e:
-            xbmc.log("KyivstarLogin: error reading session file: " + str(e), xbmc.LOGERROR)
-
-        # The file may contain a full cookie string, e.g. "JSESSIONID=<id>".
-        if '=' in session_id:
-            name, _, value = session_id.partition('=')
-            if name.strip().lower() == 'jsessionid':
-                session_id = value
-        session_id = session_id.split(';', 1)[0].strip().strip('"\'')
+        session_id = read_session_id_from_file(session_file)
 
         if session_id == '':
             loc_str = service.addon.getLocalizedString(30221) # 'No session ID found in the selected file.'
@@ -368,6 +353,7 @@ def login():
             if not is_profile_loaded(profile):
                 return
 
+    service.addon.setSetting('session_file', session_file if login_type == LoginDialog.SESSION_FILE else '')
     service.addon.setSetting('user_id', profile['userId'])
     service.addon.setSetting('session_id', profile['sessionId'])
     service.addon.setSetting('logged', 'true')
@@ -398,6 +384,7 @@ def logout():
             return
 
     service.addon.setSetting('logged', 'false')
+    service.addon.setSetting('session_file', '')
     service.addon.setSetting('user_id', '')
     service.addon.setSetting('session_id', '')
     service.set_session_status(SessionStatus.EMPTY)
