@@ -12,7 +12,7 @@ from resources.lib.kyivstar_http_server import KyivstarHttpServer
 from resources.lib.channel_manager import ChannelManager
 from resources.lib.archive_manager import ArchiveManager
 from resources.lib.tasks import Task, TaskQueue, CheckSessionStatusTask, SaveM3UTask, SaveEPGTask, DailySaveEPGTask, DailySaveM3UTask
-from resources.lib.common import strip_html, SessionStatus, PinAction
+from resources.lib.common import strip_html, SessionStatus, PinAction, read_session_id_from_file
 
 class KyivstarServiceMonitor(xbmc.Monitor):
     def __init__(self, service):
@@ -245,10 +245,23 @@ class KyivstarService:
 
     def check_session_status(self):
         session_id = self.addon.getSetting('session_id')
-        user_if = self.addon.getSetting('user_id')
-        if session_id == '':
+        session_file = self.addon.getSetting('session_file')
+        user_id = self.addon.getSetting('user_id')
+        if session_file != '':
+            session_id = read_session_id_from_file(session_file)
+            if session_id == '':
+                self.set_session_status(SessionStatus.INACTIVE)
+                return
+            profile = self.request.get_profile(session_id).value
+            if 'userId' not in profile or 'sessionId' not in profile:
+                self.set_session_status(SessionStatus.INACTIVE)
+                return
+            self.addon.setSetting('user_id', profile['userId'])
+            self.addon.setSetting('session_id', profile['sessionId'])
+            self.set_session_status(SessionStatus.ACTIVE)
+        elif session_id == '':
             self.set_session_status(SessionStatus.EMPTY)
-        elif user_if == 'anonymous':
+        elif user_id == 'anonymous':
             result = self.request.login_anonymous()
             profile = result.value
             if 'userId' not in profile or 'sessionId' not in profile:

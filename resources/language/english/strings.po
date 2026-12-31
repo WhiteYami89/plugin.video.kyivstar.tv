@@ -314,6 +314,10 @@ msgctxt "#30120"
 msgid "Are you sure you want to reset the archive database?"
 msgstr ""
 
+msgctxt "#30121"
+msgid "From session file"
+msgstr ""
+
 # Notifications
 msgctxt "#30200"
 msgid "For login you must set phonenumber."
@@ -397,6 +401,14 @@ msgstr ""
 
 msgctxt "#30220"
 msgid "Adult content unlocked."
+msgstr ""
+
+msgctxt "#30221"
+msgid "No session ID found in the selected file."
+msgstr ""
+
+msgctxt "#30222"
+msgid "Session ID is invalid or expired."
 msgstr ""
 
 # Plugin menu

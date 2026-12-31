@@ -9,7 +9,7 @@ import xbmcvfs
 
 from urllib.parse import quote, parse_qs, urlencode
 from resources.lib.kyivstar_service import KyivstarService
-from resources.lib.common import SessionStatus, strip_html
+from resources.lib.common import SessionStatus, strip_html, read_session_id_from_file
 
 service = KyivstarService()
 plugin = routing.Plugin()
@@ -21,6 +21,7 @@ class LoginDialog(xbmcgui.WindowDialog):
     PERSONAL_ACCOUNT = 2
     ANONYMOUS = 3
     QR_CODE = 4
+    SESSION_FILE = 5
 
     def __init__(self, phonenumber, username, password):
         height = self.getHeight()
@@ -32,6 +33,7 @@ class LoginDialog(xbmcgui.WindowDialog):
         control_height = int(window_height/5)
         control_width = window_width
         control_width_half = int(window_width/2)
+        control_width_third = int(window_width/3)
 
         x = int(width/4)
         y = int(height/4)
@@ -86,14 +88,20 @@ class LoginDialog(xbmcgui.WindowDialog):
         self.addControl(self.button_login)
 
         y += control_height
-        loc_str = service.addon.getLocalizedString(30108) # "Via QR code"
-        self.button_qr_code = xbmcgui.ControlButton(x + margin, y + margin, control_width_half - 2*margin, control_height - 2*margin, loc_str, alignment=6, noFocusTexture=texture, focusTexture=texture_focus)
-        self.addControl(self.button_qr_code)
-
         x -= control_width_half
         loc_str = service.addon.getLocalizedString(30105) # "Anonymous Login"
-        self.button_anonymous = xbmcgui.ControlButton(x + margin, y + margin, control_width_half - 2*margin, control_height - 2*margin, loc_str, alignment=6, noFocusTexture=texture, focusTexture=texture_focus)
+        self.button_anonymous = xbmcgui.ControlButton(x + margin, y + margin, control_width_third - 2*margin, control_height - 2*margin, loc_str, alignment=6, noFocusTexture=texture, focusTexture=texture_focus)
         self.addControl(self.button_anonymous)
+
+        x += control_width_third
+        loc_str = service.addon.getLocalizedString(30121) # "From session file"
+        self.button_session_file = xbmcgui.ControlButton(x + margin, y + margin, control_width_third - 2*margin, control_height - 2*margin, loc_str, alignment=6, noFocusTexture=texture, focusTexture=texture_focus)
+        self.addControl(self.button_session_file)
+
+        x += control_width_third
+        loc_str = service.addon.getLocalizedString(30108) # "Via QR code"
+        self.button_qr_code = xbmcgui.ControlButton(x + margin, y + margin, control_width_third - 2*margin, control_height - 2*margin, loc_str, alignment=6, noFocusTexture=texture, focusTexture=texture_focus)
+        self.addControl(self.button_qr_code)
 
         self.select_phonenumber.controlRight(self.select_personal_account)
         self.select_phonenumber.controlDown(self.edit_username)
@@ -112,9 +120,12 @@ class LoginDialog(xbmcgui.WindowDialog):
         self.button_login.controlLeft(self.button_cancel)
         self.button_login.controlDown(self.button_qr_code)
         self.button_anonymous.controlUp(self.button_cancel)
-        self.button_anonymous.controlRight(self.button_qr_code)
+        self.button_anonymous.controlRight(self.button_session_file)
+        self.button_session_file.controlUp(self.button_login)
+        self.button_session_file.controlLeft(self.button_anonymous)
+        self.button_session_file.controlRight(self.button_qr_code)
         self.button_qr_code.controlUp(self.button_login)
-        self.button_qr_code.controlLeft(self.button_anonymous)
+        self.button_qr_code.controlLeft(self.button_session_file)
 
         self.setFocus(self.select_phonenumber)
 
@@ -123,8 +134,6 @@ class LoginDialog(xbmcgui.WindowDialog):
 
     def change_login_type(self, login_type):
         self.login_type = login_type
-        if self.login_type != LoginDialog.PHONENUMBER and self.login_type != LoginDialog.PERSONAL_ACCOUNT:
-            return
         self.edit_username.setVisible(self.login_type == LoginDialog.PERSONAL_ACCOUNT)
         self.edit_password.setVisible(self.login_type == LoginDialog.PERSONAL_ACCOUNT)
         self.edit_phonenumber.setVisible(self.login_type == LoginDialog.PHONENUMBER)
@@ -139,6 +148,8 @@ class LoginDialog(xbmcgui.WindowDialog):
             return
         if control_id == self.button_qr_code.getId():
             self.change_login_type(LoginDialog.QR_CODE)
+        if control_id == self.button_session_file.getId():
+            self.change_login_type(LoginDialog.SESSION_FILE)
         if control_id == self.button_anonymous.getId():
             self.change_login_type(LoginDialog.ANONYMOUS)
         if control_id == self.button_cancel.getId():
@@ -263,61 +274,86 @@ def login():
     if login_type == LoginDialog.CANCEL:
         return
 
-    profile = service.request.login_anonymous().value
-    if not is_profile_loaded(profile):
-        return
+    session_file = ''
+    if login_type == LoginDialog.SESSION_FILE:
+        loc_str = service.addon.getLocalizedString(30121) # 'From session file'
+        session_file = xbmcgui.Dialog().browseSingle(1, loc_str, '', '', False, False, '')
+        if not session_file:
+            return
 
-    if login_type == LoginDialog.PHONENUMBER:
-        if not service.request.send_auth_otp(profile['sessionId'], phonenumber).value:
-            loc_str = service.addon.getLocalizedString(30202) # 'Error during login. Check your logs for details.'
+        session_id = read_session_id_from_file(session_file)
+
+        if session_id == '':
+            loc_str = service.addon.getLocalizedString(30221) # 'No session ID found in the selected file.'
             xbmcgui.Dialog().notification('Kyivstar.tv', loc_str, xbmcgui.NOTIFICATION_ERROR)
             return
 
-        otp = xbmcgui.Dialog().input('Enter secret code', type=xbmcgui.INPUT_NUMERIC)
-        profile = service.request.login(profile['sessionId'], phonenumber, otp=otp).value
-        if not is_profile_loaded(profile):
-            return
-
-        service.addon.setSetting('phonenumber', phonenumber)
-
-    elif login_type == LoginDialog.PERSONAL_ACCOUNT:
-        profile = service.request.login(profile['sessionId'], username, password=password).value
-
-        if not is_profile_loaded(profile):
-            return
-
-        service.addon.setSetting('username', username)
-
-    elif login_type == LoginDialog.QR_CODE:
-        link_data = service.request.generate_link(profile['sessionId']).value
-        if 'code' not in link_data or 'link' not in link_data:
-            loc_str = service.addon.getLocalizedString(30202) # 'Error during login. Check your logs for details.'
+        if not service.request.subscriber_signed_in(session_id).value:
+            loc_str = service.addon.getLocalizedString(30222) # 'Session ID is invalid or expired.'
             xbmcgui.Dialog().notification('Kyivstar.tv', loc_str, xbmcgui.NOTIFICATION_ERROR)
             return
 
-        qr_code_form = QRCodeDialog(link_data['code'], link_data['link'])
-        qr_code_form.show()
-        is_signed_in = False
-        start_time = time.time()
-        last_elapsed_time = 0
-        while qr_code_form.active:
-            elapsed_time = max(0, time.time() - start_time)
-            if elapsed_time - last_elapsed_time >= 1:
-                is_signed_in = service.request.subscriber_signed_in(profile['sessionId']).value
-                last_elapsed_time = elapsed_time
-            if is_signed_in or elapsed_time > 180:
-                qr_code_form.close()
-                break
-            xbmc.sleep(100)
-        del qr_code_form
-
-        if not is_signed_in:
-            return
-
-        profile = service.request.get_profile(profile['sessionId']).value
+        profile = service.request.get_profile(session_id).value
         if not is_profile_loaded(profile):
             return
 
+    else:
+        profile = service.request.login_anonymous().value
+        if not is_profile_loaded(profile):
+            return
+
+        if login_type == LoginDialog.PHONENUMBER:
+            if not service.request.send_auth_otp(profile['sessionId'], phonenumber).value:
+                loc_str = service.addon.getLocalizedString(30202) # 'Error during login. Check your logs for details.'
+                xbmcgui.Dialog().notification('Kyivstar.tv', loc_str, xbmcgui.NOTIFICATION_ERROR)
+                return
+
+            otp = xbmcgui.Dialog().input('Enter secret code', type=xbmcgui.INPUT_NUMERIC)
+            profile = service.request.login(profile['sessionId'], phonenumber, otp=otp).value
+            if not is_profile_loaded(profile):
+                return
+
+            service.addon.setSetting('phonenumber', phonenumber)
+
+        elif login_type == LoginDialog.PERSONAL_ACCOUNT:
+            profile = service.request.login(profile['sessionId'], username, password=password).value
+
+            if not is_profile_loaded(profile):
+                return
+
+            service.addon.setSetting('username', username)
+
+        elif login_type == LoginDialog.QR_CODE:
+            link_data = service.request.generate_link(profile['sessionId']).value
+            if 'code' not in link_data or 'link' not in link_data:
+                loc_str = service.addon.getLocalizedString(30202) # 'Error during login. Check your logs for details.'
+                xbmcgui.Dialog().notification('Kyivstar.tv', loc_str, xbmcgui.NOTIFICATION_ERROR)
+                return
+
+            qr_code_form = QRCodeDialog(link_data['code'], link_data['link'])
+            qr_code_form.show()
+            is_signed_in = False
+            start_time = time.time()
+            last_elapsed_time = 0
+            while qr_code_form.active:
+                elapsed_time = max(0, time.time() - start_time)
+                if elapsed_time - last_elapsed_time >= 1:
+                    is_signed_in = service.request.subscriber_signed_in(profile['sessionId']).value
+                    last_elapsed_time = elapsed_time
+                if is_signed_in or elapsed_time > 180:
+                    qr_code_form.close()
+                    break
+                xbmc.sleep(100)
+            del qr_code_form
+
+            if not is_signed_in:
+                return
+
+            profile = service.request.get_profile(profile['sessionId']).value
+            if not is_profile_loaded(profile):
+                return
+
+    service.addon.setSetting('session_file', session_file if login_type == LoginDialog.SESSION_FILE else '')
     service.addon.setSetting('user_id', profile['userId'])
     service.addon.setSetting('session_id', profile['sessionId'])
     service.addon.setSetting('logged', 'true')
@@ -348,6 +384,7 @@ def logout():
             return
 
     service.addon.setSetting('logged', 'false')
+    service.addon.setSetting('session_file', '')
     service.addon.setSetting('user_id', '')
     service.addon.setSetting('session_id', '')
     service.set_session_status(SessionStatus.EMPTY)
