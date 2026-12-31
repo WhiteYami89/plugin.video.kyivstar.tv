@@ -17,7 +17,7 @@ Pack back to zip and install this file in Kodi.
 
 The plugin works only if the user has logged in to his account. If you don't have an account, you can use the free option to watch channels from Kyivstar TV. To do this, you need to log in as anonymous.
  1. After installation, go to *Settings->Add-ons->My add-ons->Video add-ons->Kyivstar TV* and select *Configure*.
- 2. In *Account* section, click on *Login* button. You have three options to log in: with phone number(need to input full number, 38xxxxxxxxxx), with personal account(in username field you need specify personal account number) and as anonymous.
+ 2. In *Account* section, click on *Login* button. You have several options to log in: with phone number(need to input full number, 38xxxxxxxxxx), with personal account(in username field you need specify personal account number), with a session ID read from a file, via QR code and as anonymous. To log in with a session ID, put the ID (for example the *JSESSIONID* cookie value) into a text file, select the *From session file* option and choose that file.
  3. In *M3U* section, specify the file name and directory path in which the file will be ctreated.
  4. In *EPG* section, we do the same. You can also specify the time of daily update.
  5. Click OK and plugin will create two files.
